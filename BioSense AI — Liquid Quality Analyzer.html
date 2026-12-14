@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>BioSense AI — Liquid Quality Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface2: #1e2530;
+  --border: #2a3341;
+  --text: #e6edf3;
+  --muted: #8b949e;
+  --accent: #2563eb;
+  --accent-glow: rgba(37,99,235,0.15);
+  --safe: #22c55e;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+  --excellent: #06b6d4;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'Inter', sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f0f4f8;
+    --surface: #ffffff;
+    --surface2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent-glow: rgba(37,99,235,0.08);
+  }
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.6; }
+/* Layout */
+.shell { display: grid; grid-template-rows: auto 1fr; min-height: 100vh; }
+header { padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface); display: flex; align-items: center; gap: 12px; }
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-mark { width: 32px; height: 32px; background: var(--accent); border-radius: 8px; display: grid; place-items: center; }
+.logo-mark svg { width: 18px; height: 18px; fill: none; stroke: white; stroke-width: 2; stroke-linecap: round; }
+.logo-text { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+.logo-text span { color: var(--accent); }
+header nav { margin-left: auto; display: flex; gap: 8px; }
+.btn { padding: 7px 14px; border-radius: 7px; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: var(--sans); transition: background 0.15s, border-color 0.15s; }
+.btn:hover { background: var(--border); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: white; }
+.btn-primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+/* Main */
+.main { display: grid; grid-template-columns: 320px 1fr; height: calc(100vh - 57px); overflow: hidden; }
+.panel-left { border-right: 1px solid var(--border); overflow-y: auto; background: var(--surface); padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+.panel-right { overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+/* Form */
+.section-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+.solution-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sol-btn { padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface2); color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer; text-align: center; transition: all 0.15s; font-family: var(--sans); }
+.sol-btn:hover { border-color: var(--accent); color: var(--text); }
+.sol-btn.active { border-color: var(--accent); background: var(--accent-glow); color: var(--accent); font-weight: 600; }
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+.field-row { display: flex; align-items: center; gap: 8px; }
+.field input[type=range] { flex: 1; accent-color: var(--accent); }
+.field-val { font-family: var(--mono); font-size: 13px; font-weight: 600; min-width: 60px; text-align: right; color: var(--text); }
+.field input[type=number] { width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: var(--mono); font-size: 13px; outline: none; }
+.field input[type=number]:focus { border-color: var(--accent); }
+/* Results */
+.result-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.metric-card.highlight { border-color: var(--accent); background: var(--accent-glow); }
+.metric-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+.metric-name { font-size: 11px; color: var(--muted); font-weight: 500; }
+.metric-badge { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 20px; }
+.badge-safe { background: rgba(34,197,94,0.15); color: var(--safe); }
+.badge-warn { background: rgba(245,158,11,0.15); color: var(--warn); }
+.badge-danger { background: rgba(239,68,68,0.15); color: var(--danger); }
+.badge-excellent { background: rgba(6,182,212,0.15); color: var(--excellent); }
+.metric-val { font-family: var(--mono); font-size: 28px; font-weight: 600; line-height: 1; }
+.metric-unit { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.metric-bar { margin-top: 10px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.metric-bar-fill { height: 100%; border-radius: 2px; transition: width 0.6s cubic-bezier(.4,0,.2,1); }
+/* WHO Table */
+.who-table { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.who-table table { width: 100%; border-collapse: collapse; }
+.who-table th { background: var(--surface2); padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid var(--border); }
+.who-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+.who-table tr:last-child td { border-bottom: none; }
+.who-table tr:hover td { background: var(--surface2); }
+.param-name { font-weight: 500; }
+.param-measured { font-family: var(--mono); font-weight: 600; }
+.param-limit { color: var(--muted); font-size: 12px; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+/* Overall verdict */
+.verdict-card { border-radius: 10px; padding: 20px 24px; display: flex; align-items: center; gap: 16px; }
+.verdict-safe { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); }
+.verdict-warn { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); }
+.verdict-danger { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); }
+.verdict-icon { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; font-size: 22px; flex-shrink: 0; }
+.verdict-title { font-size: 16px; font-weight: 700; }
+.verdict-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+/* Empty state */
+.empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); text-align: center; padding: 40px; }
+.empty-icon { font-size: 36px; opacity: 0.5; }
+.empty-title { font-size: 15px; font-weight: 500; color: var(--text); }
+.empty-sub { font-size: 12px; max-width: 260px; }
+/* History */
+.history-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface2); border-radius: 7px; border: 1px solid var(--border); font-size: 12px; cursor: pointer; }
+.history-row:hover { border-color: var(--accent); }
+.history-time { color: var(--muted); font-family: var(--mono); font-size: 11px; min-width: 80px; }
+/* Report modal */
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; display: none; place-items: center; }
+.modal-bg.open { display: grid; }
+.modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; width: 90%; max-width: 680px; max-height: 85vh; overflow: hidden; display: flex; flex-direction: column; }
+.modal-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.modal-title { font-size: 15px; font-weight: 600; }
+.modal-body { overflow-y: auto; padding: 20px; flex: 1; }
+.modal-footer { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+/* Report content */
+#report-content h2 { font-size: 13px; font-weight: 600; margin: 16px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+#report-content h2:first-child { margin-top: 0; }
+.report-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.report-row:last-child { border-bottom: none; }
+/* Mobile */
+@media (max-width: 700px) {
+  .main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; }
+  .panel-left { border-right: none; border-bottom: 1px solid var(--border); }
+  .result-grid { grid-template-columns: 1fr 1fr; }
+}
+/* Print report (for download) */
+@media print {
+  .shell > header, .panel-left, .modal-bg { display: none !important; }
+}
+.divider { height: 1px; background: var(--border); }
+.tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600; display: inline-block; }
+.info-box { background: var(--surface2); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: var(--muted); border-left: 3px solid var(--accent); }
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+  <div class="logo">
+    <div class="logo-mark">
+      <svg viewBox="0 0 18 18"><circle cx="9" cy="9" r="4"/><path d="M9 1v2M9 15v2M1 9h2M15 9h2"/></svg>
+    </div>
+    <div class="logo-text">Bio<span>Sense</span> AI</div>
+  </div>
+  <nav>
+    <button class="btn btn-sm" onclick="showHistory()">History</button>
+    <button class="btn btn-primary btn-sm" onclick="openReport()" id="report-btn" disabled>Download Report</button>
+  </nav>
+</header>
+
+<div class="main">
+  <!-- Left Panel -->
+  <div class="panel-left">
+    <div>
+      <div class="section-label">Solution Type</div>
+      <div class="solution-grid" id="sol-grid">
+        <button class="sol-btn active" data-sol="drinking_water">Drinking Water</button>
+        <button class="sol-btn" data-sol="ro_water">RO / Purified</button>
+        <button class="sol-btn" data-sol="bore_water">Bore Water</button>
+        <button class="sol-btn" data-sol="fresh_milk">Fresh Milk</button>
+        <button class="sol-btn" data-sol="adulterated_check">Milk Quality Check</button>
+        <button class="sol-btn" data-sol="juice">Fruit Juice</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="section-label">Sensor Readings</div>
+
+      <div class="field">
+        <label>pH Level</label>
+        <div class="field-row">
+          <input type="range" id="ph-range" min="0" max="14" step="0.1" value="7.0" oninput="syncField('ph')">
+          <span class="field-val" id="ph-display">7.0</span>
+        </div>
+        <input type="number" id="ph-input" value="7.0" min="0" max="14" step="0.1" oninput="syncRange('ph')" style="margin-top:6px;">
+      </div>
+
+      <div class="field">
+        <label>TDS — Total Dissolved Solids (PPM)</label>
+        <div class="field-row">
+          <input type="range" id="tds-range" min="0" max="6000" step="10" value="300" oninput="syncField('tds')">
+          <span class="field-val" id="tds-display">300</span>
+        </div>
+        <input type="number" id="tds-input" value="300" min="0" max="6000" step="10" oninput="syncRange('tds')" style="margin-top:6px;">
+      </div>
+
+      <div class="field">
+        <label>Temperature (°C)</label>
+        <div class="field-row">
+          <input type="range" id="temp-range" min="0" max="60" step="0.1" value="25.0" oninput="syncField('temp')">
+          <span class="field-val" id="temp-display">25.0</span>
+        </div>
+        <input type="number" id="temp-input" value="25.0" min="0" max="60" step="0.1" oninput="syncRange('temp')" style="margin-top:6px;">
+      </div>
+
+      <div class="field">
+        <label>IR / Turbidity (raw 0–4095)</label>
+        <div class="field-row">
+          <input type="range" id="ir-range" min="0" max="4095" step="1" value="200" oninput="syncField('ir')">
+          <span class="field-val" id="ir-display">200</span>
+        </div>
+        <input type="number" id="ir-input" value="200" min="0" max="4095" step="1" oninput="syncRange('ir')" style="margin-top:6px;">
+      </div>
+    </div>
+
+    <div>
+      <div class="info-box">Enter readings from your ESP32 serial monitor or the BioSense web dashboard (192.168.4.1) manually here.</div>
+    </div>
+
+    <button class="btn btn-primary" onclick="analyze()" style="width:100%; padding:11px;">Analyze Sample →</button>
+
+    <div>
+      <div class="section-label">Quick Presets</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;">
+        <button class="btn btn-sm" onclick="preset(6.7,4950,26.5,200,'fresh_milk')">Fresh Milk</button>
+        <button class="btn btn-sm" onclick="preset(8.4,5700,27.8,900,'adulterated_check')">Adulterated Milk</button>
+        <button class="btn btn-sm" onclick="preset(7.1,48,25.3,80,'ro_water')">RO Water</button>
+        <button class="btn btn-sm" onclick="preset(7.6,842,27.2,310,'bore_water')">Bore Water</button>
+        <button class="btn btn-sm" onclick="preset(7.2,290,24.0,120,'drinking_water')">Safe Tap</button>
+        <button class="btn btn-sm" onclick="preset(3.8,2100,22.0,450,'juice')">Fruit Juice</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Panel -->
+  <div class="panel-right" id="right-panel">
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">🧪</div>
+      <div class="empty-title">No analysis yet</div>
+      <div class="empty-sub">Select a solution type, enter your sensor readings, then click Analyze.</div>
+    </div>
+    <div id="results" style="display:none; display:flex; flex-direction:column; gap:16px;"></div>
+  </div>
+</div>
+</div>
+
+<!-- Report Modal -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Test Report — BioSense AI</span>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="report-content"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal()">Close</button>
+      <button class="btn btn-primary" onclick="downloadReport()">Download HTML Report</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// WHO / standard limits per solution
+const LIMITS = {
+  drinking_water: {
+    label: 'Drinking Water',
+    ph: { min: 6.5, max: 8.5, excellent: [6.8, 7.5], unit: '', label: 'pH' },
+    tds: { min: 0, max: 1000, excellent: [0, 300], good: [300, 600], warn: [600, 1000], unit: 'PPM', label: 'TDS' },
+    temp: { min: 0, max: 25, unit: '°C', label: 'Temperature', note: 'Aesthetic: <15°C preferred' },
+    ir: { max: 300, unit: 'raw', label: 'Turbidity (IR)', note: 'Lower = clearer' },
+    whoRef: 'WHO Guidelines for Drinking-water Quality, 4th Ed.'
+  },
+  ro_water: {
+    label: 'RO / Purified Water',
+    ph: { min: 6.5, max: 7.5, excellent: [6.8, 7.2], unit: '', label: 'pH' },
+    tds: { min: 0, max: 150, excellent: [0, 50], good: [50, 100], warn: [100, 150], unit: 'PPM', label: 'TDS' },
+    temp: { min: 0, max: 30, unit: '°C', label: 'Temperature', note: 'Ambient' },
+    ir: { max: 150, unit: 'raw', label: 'Turbidity (IR)', note: 'Should be very clear' },
+    whoRef: 'WHO + BIS IS 10500:2012'
+  },
+  bore_water: {
+    label: 'Bore Water',
+    ph: { min: 6.5, max: 8.5, excellent: [6.8, 7.8], unit: '', label: 'pH' },
+    tds: { min: 0, max: 1000, excellent: [0, 500], good: [500, 750], warn: [750, 1000], unit: 'PPM', label: 'TDS' },
+    temp: { min: 0, max: 30, unit: '°C', label: 'Temperature', note: 'Ground temperature typical' },
+    ir: { max: 600, unit: 'raw', label: 'Turbidity (IR)', note: 'May contain suspended particles' },
+    whoRef: 'WHO Drinking Water Guidelines'
+  },
+  fresh_milk: {
+    label: 'Fresh Cow Milk',
+    ph: { min: 6.4, max: 6.8, excellent: [6.5, 6.7], unit: '', label: 'pH', note: 'Spoiled if <6.0 or >6.9' },
+    tds: { min: 4500, max: 5500, excellent: [4800, 5200], good: [4500, 4800], warn: [5200, 5500], unit: 'PPM', label: 'TDS / SNF' },
+    temp: { min: 0, max: 10, unit: '°C', label: 'Storage Temp', note: 'Must be refrigerated <4°C' },
+    ir: { max: 800, unit: 'raw', label: 'Optical (Fat/IR)', note: 'Varies with fat content' },
+    whoRef: 'FSSAI / FAO Codex Stan 206-1999'
+  },
+  adulterated_check: {
+    label: 'Milk Quality Check',
+    ph: { min: 6.4, max: 6.9, excellent: [6.5, 6.7], unit: '', label: 'pH', note: 'pH >7.0 indicates detergent/alkali addition' },
+    tds: { min: 4500, max: 5300, excellent: [4800, 5200], good: [4600, 4800], warn: [5200, 5500], unit: 'PPM', label: 'TDS' },
+    temp: { min: 0, max: 35, unit: '°C', label: 'Temperature', note: 'Test at ambient; store cold' },
+    ir: { max: 850, unit: 'raw', label: 'Optical (IR)', note: 'Elevated if water-diluted' },
+    whoRef: 'FSSAI Standards / PFA Act, BIS IS 1479'
+  },
+  juice: {
+    label: 'Fruit Juice',
+    ph: { min: 3.0, max: 4.5, excellent: [3.2, 4.2], unit: '', label: 'pH', note: 'Varies by fruit type' },
+    tds: { min: 0, max: 3000, excellent: [800, 2000], good: [2000, 2500], warn: [2500, 3000], unit: 'PPM', label: 'TDS / Brix proxy' },
+    temp: { min: 0, max: 10, unit: '°C', label: 'Temperature', note: 'Serve/store cold' },
+    ir: { max: 1200, unit: 'raw', label: 'Optical (IR)', note: 'Pulp content varies' },
+    whoRef: 'Codex Stan 247-2005 (Fruit Juices)'
+  }
+};
+
+let currentSol = 'drinking_water';
+let lastResult = null;
+let history = [];
+
+// Solution selector
+document.querySelectorAll('.sol-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.sol-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    currentSol = b.dataset.sol;
+    // Update TDS range if milk
+    const isMilk = currentSol === 'fresh_milk' || currentSol === 'adulterated_check';
+    const tdsRange = document.getElementById('tds-range');
+    tdsRange.max = isMilk ? '7000' : '6000';
+  });
+});
+
+function syncField(id) {
+  const v = parseFloat(document.getElementById(id+'-range').value);
+  document.getElementById(id+'-display').textContent = v;
+  document.getElementById(id+'-input').value = v;
+}
+function syncRange(id) {
+  const v = parseFloat(document.getElementById(id+'-input').value);
+  document.getElementById(id+'-range').value = v;
+  document.getElementById(id+'-display').textContent = v;
+}
+
+function preset(ph, tds, temp, ir, sol) {
+  document.querySelectorAll('.sol-btn').forEach(x => { x.classList.remove('active'); if(x.dataset.sol === sol) x.classList.add('active'); });
+  currentSol = sol;
+  ['ph','tds','temp','ir'].forEach((id,i) => {
+    const vals = [ph,tds,temp,ir];
+    document.getElementById(id+'-range').value = vals[i];
+    document.getElementById(id+'-input').value = vals[i];
+    document.getElementById(id+'-display').textContent = vals[i];
+  });
+  analyze();
+}
+
+function getStatus(val, limits, param) {
+  const L = limits[param];
+  if(!L) return { status: 'unknown', label: 'N/A', pct: 50, color: '#8b949e' };
+  if(param === 'ir') {
+    const pct = Math.min(100, (val / (L.max * 1.5)) * 100);
+    if(val <= L.max * 0.3) return { status:'excellent', label:'Excellent', pct, color:'#06b6d4' };
+    if(val <= L.max * 0.7) return { status:'safe', label:'Clear', pct, color:'#22c55e' };
+    if(val <= L.max) return { status:'warn', label:'Turbid', pct, color:'#f59e0b' };
+    return { status:'danger', label:'High Turbidity', pct:95, color:'#ef4444' };
+  }
+  if(param === 'temp') {
+    const pct = Math.min(100,(val/60)*100);
+    if(val <= L.max) return { status:'safe', label:'Normal', pct, color:'#22c55e' };
+    return { status:'warn', label:'Elevated', pct, color:'#f59e0b' };
+  }
+  // pH and TDS
+  const inRange = val >= L.min && val <= L.max;
+  const isExcellent = L.excellent && val >= L.excellent[0] && val <= L.excellent[1];
+  const isGood = L.good && val >= L.good[0] && val <= L.good[1];
+  const isWarn = L.warn && val >= L.warn[0] && val <= L.warn[1];
+  let pct = 50;
+  if(param === 'ph') {
+    pct = (val / 14) * 100;
+  } else {
+    const tdsRange = LIMITS[currentSol].tds;
+    const rangeMax = (tdsRange.max || 1000) * 1.3;
+    pct = Math.min(100,(val/rangeMax)*100);
+  }
+  if(!inRange) return { status:'danger', label:'Out of Range', pct, color:'#ef4444' };
+  if(isExcellent) return { status:'excellent', label:'Excellent', pct, color:'#06b6d4' };
+  if(isGood) return { status:'good', label:'Good', pct, color:'#22c55e' };
+  if(isWarn) return { status:'warn', label:'Acceptable', pct, color:'#f59e0b' };
+  return { status:'safe', label:'Within Limits', pct, color:'#22c55e' };
+}
+
+function analyze() {
+  const ph = parseFloat(document.getElementById('ph-input').value);
+  const tds = parseFloat(document.getElementById('tds-input').value);
+  const temp = parseFloat(document.getElementById('temp-input').value);
+  const ir = parseFloat(document.getElementById('ir-input').value);
+  const limits = LIMITS[currentSol];
+  const ts = new Date();
+
+  const phSt = getStatus(ph, limits, 'ph');
+  const tdsSt = getStatus(tds, limits, 'tds');
+  const tempSt = getStatus(temp, limits, 'temp');
+  const irSt = getStatus(ir, limits, 'ir');
+
+  // Overall verdict
+  const statuses = [phSt.status, tdsSt.status, tempSt.status, irSt.status];
+  let verdict, verdictClass, verdictIcon;
+  if(statuses.includes('danger')) {
+    verdict = 'UNSAFE — Exceeds safety limits'; verdictClass = 'verdict-danger'; verdictIcon = '⚠️';
+  } else if(statuses.includes('warn')) {
+    verdict = 'CAUTION — Borderline parameters detected'; verdictClass = 'verdict-warn'; verdictIcon = '🔶';
+  } else if(statuses.filter(s=>s==='excellent').length >= 2) {
+    verdict = 'EXCELLENT — All parameters optimal'; verdictClass = 'verdict-safe'; verdictIcon = '✅';
+  } else {
+    verdict = 'SAFE — Within acceptable limits'; verdictClass = 'verdict-safe'; verdictIcon = '✅';
+  }
+
+  lastResult = { ph, tds, temp, ir, phSt, tdsSt, tempSt, irSt, verdict, limits, ts, sol: currentSol };
+  history.unshift(lastResult);
+  if(history.length > 20) history.pop();
+
+  const badgeMap = { excellent: 'badge-excellent', safe: 'badge-safe', good: 'badge-safe', warn: 'badge-warn', danger: 'badge-danger' };
+
+  function metricCard(name, val, unit, st, barColor) {
+    return `<div class="metric-card">
+      <div class="metric-top">
+        <span class="metric-name">${name}</span>
+        <span class="metric-badge ${badgeMap[st.status]||'badge-safe'}">${st.label}</span>
+      </div>
+      <div class="metric-val">${typeof val==='number' ? (Number.isInteger(val)?val:val.toFixed(1)) : val}</div>
+      <div class="metric-unit">${unit}</div>
+      <div class="metric-bar"><div class="metric-bar-fill" style="width:${st.pct}%;background:${barColor}"></div></div>
+    </div>`;
+  }
+
+  function whoRow(param, val, st, L) {
+    const lim = L[param];
+    if(!lim) return '';
+    let range = '';
+    if(param==='ph' || param==='temp') range = `${lim.min} – ${lim.max}${lim.unit||''}`;
+    else if(param==='tds') range = `Max ${lim.max} ${lim.unit}`;
+    else range = `< ${lim.max} ${lim.unit}`;
+    const dot = `<span class="status-dot" style="background:${st.color}"></span>`;
+    return `<tr>
+      <td class="param-name">${lim.label}</td>
+      <td class="param-measured">${typeof val==='number'?(Number.isInteger(val)?val:val.toFixed(2)):val} <small style="color:var(--muted);font-weight:400">${lim.unit}</small></td>
+      <td class="param-limit">${range}</td>
+      <td>${dot}${st.label}</td>
+    </tr>`;
+  }
+
+  document.getElementById('empty-state').style.display = 'none';
+  const r = document.getElementById('results');
+  r.style.display = 'flex';
+  r.innerHTML = `
+    <div class="verdict-card ${verdictClass}">
+      <div class="verdict-icon">${verdictIcon}</div>
+      <div>
+        <div class="verdict-title">${verdict}</div>
+        <div class="verdict-sub">${limits.label} · ${ts.toLocaleTimeString()} · Ref: ${limits.whoRef}</div>
+      </div>
+    </div>
+
+    <div class="result-grid">
+      ${metricCard('pH Level', ph, 'pH units (0–14)', phSt, phSt.color)}
+      ${metricCard('TDS', tds, 'parts per million', tdsSt, tdsSt.color)}
+      ${metricCard('Temperature', temp, 'degrees Celsius', tempSt, tempSt.color)}
+      ${metricCard('IR / Turbidity', ir, 'raw ADC value', irSt, irSt.color)}
+    </div>
+
+    <div class="who-table">
+      <table>
+        <thead><tr><th>Parameter</th><th>Measured</th><th>WHO / Standard Limit</th><th>Status</th></tr></thead>
+        <tbody>
+          ${whoRow('ph', ph, phSt, limits)}
+          ${whoRow('tds', tds, tdsSt, limits)}
+          ${whoRow('temp', temp, tempSt, limits)}
+          ${whoRow('ir', ir, irSt, limits)}
+        </tbody>
+      </table>
+    </div>
+
+    <div style="font-size:11px;color:var(--muted);padding:4px 2px;">
+      Reference: ${limits.whoRef} ${limits.ph.note ? '· Note: '+limits.ph.note : ''}
+    </div>
+  `;
+
+  document.getElementById('report-btn').disabled = false;
+}
+
+function openReport() {
+  if(!lastResult) return;
+  const r = lastResult;
+  const L = r.limits;
+  document.getElementById('report-content').innerHTML = `
+    <div style="text-align:center;margin-bottom:20px;">
+      <div style="font-size:20px;font-weight:700;">BioSense AI — Liquid Quality Report</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px;">${r.ts.toLocaleString()}</div>
+    </div>
+    <h2>Sample Information</h2>
+    <div class="report-row"><span>Solution Type</span><span style="font-weight:600">${L.label}</span></div>
+    <div class="report-row"><span>Standard Reference</span><span>${L.whoRef}</span></div>
+    <div class="report-row"><span>Analysis Time</span><span>${r.ts.toLocaleString()}</span></div>
+    <div class="report-row"><span>Overall Verdict</span><span style="font-weight:600;color:${r.verdict.includes('UNSAFE')?'var(--danger)':r.verdict.includes('CAUTION')?'var(--warn)':'var(--safe)'}">${r.verdict}</span></div>
+
+    <h2>Sensor Readings vs WHO Limits</h2>
+    <div class="report-row"><span>pH Level</span><span>${r.ph.toFixed(2)} (Limit: ${L.ph.min}–${L.ph.max}) → <b>${r.phSt.label}</b></span></div>
+    <div class="report-row"><span>TDS</span><span>${r.tds} PPM (Max: ${L.tds.max} PPM) → <b>${r.tdsSt.label}</b></span></div>
+    <div class="report-row"><span>Temperature</span><span>${r.temp.toFixed(1)} °C (Max: ${L.temp.max} °C) → <b>${r.tempSt.label}</b></span></div>
+    <div class="report-row"><span>IR / Turbidity</span><span>${r.ir} raw (Max: ${L.ir.max}) → <b>${r.irSt.label}</b></span></div>
+
+    <h2>WHO Compliance Summary</h2>
+    <div class="report-row"><span>pH Compliance</span><span>${r.phSt.status === 'danger' ? '❌ Non-compliant' : '✅ Compliant'}</span></div>
+    <div class="report-row"><span>TDS Compliance</span><span>${r.tdsSt.status === 'danger' ? '❌ Non-compliant' : '✅ Compliant'}</span></div>
+    <div class="report-row"><span>Temperature</span><span>${r.tempSt.status === 'danger' ? '⚠️ Elevated' : '✅ Normal'}</span></div>
+    <div class="report-row"><span>Turbidity (IR)</span><span>${r.irSt.status === 'danger' ? '❌ High' : '✅ Acceptable'}</span></div>
+
+    <div style="margin-top:20px;padding:12px;background:var(--surface2);border-radius:8px;font-size:12px;color:var(--muted);">
+      <b>Disclaimer:</b> This report is generated by the BioSense AI automated analyzer and is intended for educational and screening purposes only. 
+      Accurate results require proper sensor calibration with certified buffer solutions. 
+      For regulatory compliance or health decisions, verify with a certified laboratory.
+    </div>
+  `;
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+function downloadReport() {
+  if(!lastResult) return;
+  const r = lastResult;
+  const L = r.limits;
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
+<title>BioSense Report - ${r.ts.toLocaleDateString()}</title>
+<style>
+body{font-family:Arial,sans-serif;max-width:700px;margin:40px auto;color:#1a1a1a;font-size:14px;line-height:1.6;}
+h1{font-size:22px;border-bottom:2px solid #2563eb;padding-bottom:10px;color:#2563eb;}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#666;margin:20px 0 8px;}
+.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;}
+.row:last-child{border-bottom:none;}
+.verdict{padding:12px 16px;border-radius:8px;font-weight:700;margin:16px 0;
+  background:${r.verdict.includes('UNSAFE')?'#fee2e2':r.verdict.includes('CAUTION')?'#fef3c7':'#dcfce7'};
+  color:${r.verdict.includes('UNSAFE')?'#b91c1c':r.verdict.includes('CAUTION')?'#b45309':'#15803d'};}
+.note{background:#f8fafc;border-left:3px solid #2563eb;padding:10px 14px;border-radius:4px;font-size:12px;color:#555;margin-top:20px;}
+table{width:100%;border-collapse:collapse;margin:8px 0;}
+th{background:#f1f5f9;padding:9px 12px;text-align:left;font-size:12px;border:1px solid #e2e8f0;}
+td{padding:9px 12px;border:1px solid #e2e8f0;}
+</style></head><body>
+<h1>BioSense AI — Liquid Quality Report</h1>
+<div style="color:#666;font-size:12px;margin-bottom:16px;">${r.ts.toLocaleString()}</div>
+<div class="verdict">${r.verdict}</div>
+<h2>Sample Details</h2>
+<div class="row"><span>Solution Type</span><span><b>${L.label}</b></span></div>
+<div class="row"><span>Reference Standard</span><span>${L.whoRef}</span></div>
+<h2>Sensor Readings &amp; WHO/Standard Limits</h2>
+<table>
+<tr><th>Parameter</th><th>Measured</th><th>Standard Limit</th><th>Status</th></tr>
+<tr><td>pH Level</td><td>${r.ph.toFixed(2)}</td><td>${L.ph.min} – ${L.ph.max}</td><td>${r.phSt.label}</td></tr>
+<tr><td>TDS (PPM)</td><td>${r.tds}</td><td>Max ${L.tds.max} PPM</td><td>${r.tdsSt.label}</td></tr>
+<tr><td>Temperature (°C)</td><td>${r.temp.toFixed(1)}</td><td>Max ${L.temp.max} °C</td><td>${r.tempSt.label}</td></tr>
+<tr><td>IR / Turbidity (raw)</td><td>${r.ir}</td><td>Max ${L.ir.max}</td><td>${r.irSt.label}</td></tr>
+</table>
+<h2>Compliance Summary</h2>
+<div class="row"><span>pH</span><span>${r.phSt.status==='danger'?'❌ Non-compliant':'✅ Compliant'}</span></div>
+<div class="row"><span>TDS</span><span>${r.tdsSt.status==='danger'?'❌ Non-compliant':'✅ Compliant'}</span></div>
+<div class="row"><span>Temperature</span><span>${r.tempSt.status==='danger'?'⚠️ Elevated':'✅ Normal'}</span></div>
+<div class="row"><span>Turbidity (IR)</span><span>${r.irSt.status==='danger'?'❌ High':'✅ Acceptable'}</span></div>
+<div class="note"><b>Disclaimer:</b> Generated by BioSense AI for educational and screening purposes only. Sensor readings require calibration with certified buffer solutions for regulatory use. For health or compliance decisions, verify with an accredited laboratory.</div>
+</body></html>`;
+  const blob = new Blob([html], {type:'text/html'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `BioSense_Report_${r.ts.toISOString().slice(0,10)}.html`;
+  a.click();
+}
+
+function showHistory() {
+  if(!history.length) { alert('No analyses yet. Run an analysis first.'); return; }
+  const lines = history.map((h,i) =>
+    `${i+1}. [${h.ts.toLocaleTimeString()}] ${LIMITS[h.sol].label} — ${h.verdict.split('—')[0].trim()} (pH:${h.ph.toFixed(1)}, TDS:${h.tds})`
+  ).join('\n');
+  alert('Analysis History:\n\n' + lines);
+}
+
+// Close modal on background click
+document.getElementById('modal').addEventListener('click', function(e) {
+  if(e.target === this) closeModal();
+});
+</script>
+</body>
+</html>
